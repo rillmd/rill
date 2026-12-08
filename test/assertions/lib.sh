@@ -229,7 +229,7 @@ exclude_user_claude_md() {
     local tmp
     tmp="$(mktemp)"
     jq --argjson ex "$excludes" \
-      '.claudeMdExcludes = (((.claudeMdExcludes // []) + $ex) | unique)' \
+      '.claudeMdExcludes = (((.claudeMdExcludes | if type == "array" then . else [] end) + $ex) | unique)' \
       "$settings" > "$tmp" && mv "$tmp" "$settings" || {
       rm -f "$tmp"
       echo "  WARNING: exclude_user_claude_md: could not update $settings" >&2
