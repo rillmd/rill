@@ -75,9 +75,24 @@ Automatically collect information related to the theme:
 
 ### Phase 2: Workspace Construction
 
-1. Create directory:
+1. **Decide how the workspace ends (one question).** Every workspace needs completion conditions (ADR-029); a workspace created without them is the main reason finished workspaces never get closed. Before creating anything, infer the workspace's kind from the topic and the Phase 1 context, and propose the matching default end condition:
+
+   | Kind | Ends when | Default time box | Typical topics |
+   |---|---|---|---|
+   | Research | The question is answered and the findings are written down | Same day | Investigating a tool, analysing an announcement |
+   | Decision | The choice is made and recorded; any action outside the conversation becomes a dated task | About a week | A purchase, picking between options, a policy choice |
+   | Build | The listed completion conditions are all met; remaining next steps become tasks | 2-3 weeks (set at creation) | A feature, a document set, a system change |
+   | Ongoing | Never — it should not be a workspace | — | A client engagement, running a company, learning a language |
+
+   Ask exactly one question (`AskUserQuestion`) that states the inferred kind and its concrete completion conditions for this topic (2-4 checkable items, written for this topic, not the generic row text), with the inferred option first and marked as recommended, and the other kinds as alternatives. Accepting the default must take a single selection. Do not ask anything else at creation time.
+
+   If the topic looks **ongoing**, say so in the same question and offer to use a project (`projects/{slug}/`) or a page (`pages/`) as the long-lived home, with a short time-boxed workspace under it for the immediate piece. This is a suggestion, not a block: if the user still wants a workspace, create it with the best completion conditions you can state.
+
+   When no one can answer (non-interactive runs such as `claude -p` or an unattended job), skip the question and use the inferred kind and conditions, and note in Session History that they were inferred and not confirmed.
+
+2. Create directory:
    - `workspace/{YYYY-MM-DD}-{topic-name}/` (today's date + kebab-case topic name)
-2. Generate `_workspace.md` via `rill mkfile` (LLMs must never write `created` by hand — ADR-060):
+3. Generate `_workspace.md` via `rill mkfile` (LLMs must never write `created` by hand — ADR-060):
    ```bash
    rill mkfile workspace --slug {YYYY-MM-DD}-{topic-name} --type workspace
    ```
@@ -99,6 +114,11 @@ tags: [related-tags]
 
 (Theme overview. Why think about this, context)
 
+## Completion Conditions
+Kind: {Research | Decision | Build | Ongoing} ({default time box, or "no end; home: projects/{slug} or pages/{id}" for Ongoing})
+- [ ] Condition 1 (from step 1, checkable)
+- [ ] Condition 2
+
 ## Issues to Consider
 - [ ] Issue 1
 - [ ] Issue 2
@@ -109,7 +129,7 @@ tags: [related-tags]
 - [Filename](path) — Brief description
 
 ## Session History
-- {YYYY-MM-DD}: Session started. (overview)
+- {YYYY-MM-DD}: Session started. (overview; kind and completion conditions confirmed by the user, or "inferred, not confirmed" for non-interactive runs)
 
 ## Next Steps
 - [ ] First action
@@ -123,7 +143,7 @@ grep -l '^status: active' workspace/*/_workspace.md | xargs grep -h '^icon:'
 
 Write it quoted (`icon: "🔭"`); a single emoji only (no text, no spaces).
 
-3. The first deliverable file (`001-{description}.md`) is generated naturally during the conversation (not auto-created at session start)
+4. The first deliverable file (`001-{description}.md`) is generated naturally during the conversation (not auto-created at session start)
 
 ### Phase 3: Interactive Phase
 
@@ -156,7 +176,7 @@ After session start (or resume), interact with the following flow:
    - When in doubt, write to file. The workspace's purpose is to leave traces of thinking for knowledge reuse
 5. Update `_workspace.md` (or `_session.md`) at each conversation milestone:
    - Add new deliverables to "Related Files (MOC)"
-   - Update checkboxes for completed issues
+   - Update checkboxes for completed issues and met completion conditions
    - Append progress to "Session History"
    - Update "Next Steps"
    - **Do NOT change `status`** — never transition the workspace to `completed` or `distill-pending` from /focus. See the Rules section below for the completion protocol. If the user decides to wait on something with a date, record it with `rill workspace snooze {id} --until YYYY-MM-DD --reason "..."`

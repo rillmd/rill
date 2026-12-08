@@ -63,6 +63,7 @@ Behavioral specification for /focus. An interactive skill that starts or resumes
 | WM-06 | Body contains "Related Files (MOC)" section | grep | ✅ |
 | WM-07 | Body contains "Session History" section | grep | ✅ |
 | WM-08 | Body contains "Next Steps" section | grep | ✅ |
+| WM-08b | Body contains a "Completion Conditions" section with the workspace kind and checkable conditions; the kind and conditions are confirmed with one question at creation (inferred without asking in non-interactive runs) | grep (section) / manual (question) | ✅ |
 | WM-09 | MOC links use `[display name](relative-path)` format | regex | ✅ |
 
 ---
