@@ -4577,6 +4577,8 @@ LANG
 cmd_update() {
     local global_only=false
     local target_vault=""
+    # Kept verbatim for the re-exec after a source pull (see Step 1).
+    local -a update_args=("$@")
 
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -4627,11 +4629,29 @@ EOF
     fi
 
     # Step 1: Update source
-    if [ -d "$rill_source/.git" ]; then
+    #
+    # Bash reads this script when it starts, so a pull that changes
+    # bin/rill would otherwise leave the rest of this run on the old code:
+    # a reprojection step added upstream would only take effect on the next
+    # `rill update`. When the pull moves HEAD, re-exec the pulled
+    # bin/rill once with the same arguments. RILL_UPDATE_REEXEC marks the
+    # second run, which skips the pull and never re-execs again.
+    if [ -n "${RILL_UPDATE_REEXEC:-}" ]; then
+        echo "✓ Source at $rill_source updated; continuing with the new code"
+    elif [ -d "$rill_source/.git" ]; then
+        local head_before head_after
+        head_before="$(git -C "$rill_source" rev-parse HEAD 2>/dev/null || true)"
         echo "Updating source at $rill_source ..."
         (cd "$rill_source" && git pull) || {
             echo "Warning: git pull failed (offline?). Continuing with current source." >&2
         }
+        head_after="$(git -C "$rill_source" rev-parse HEAD 2>/dev/null || true)"
+        if [ "$global_only" != true ] && [ -n "$head_before" ] \
+            && [ "$head_before" != "$head_after" ] && [ -x "$rill_source/bin/rill" ]; then
+            echo "Source changed; re-running update with the new code ..."
+            RILL_UPDATE_REEXEC=1 exec "$rill_source/bin/rill" update \
+                ${update_args[@]+"${update_args[@]}"}
+        fi
     else
         echo "ℹ Source at $rill_source is not a git repo, skipping pull"
     fi
