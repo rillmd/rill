@@ -177,6 +177,9 @@ if [[ "$SCENARIO" == *A* ]]; then
     HAS_NEXT=$({ grep -ci 'Next Steps\|Next Actions\|TODO' "$NEW_WS_FILE" 2>/dev/null || echo "0"; } | tr -d '[:space:]')
     assert_gt "$HAS_NEXT" 0 "WM-08: Has next steps section"
 
+    HAS_COMPLETION=$({ grep -ci 'Completion Conditions\|Completion Criteria' "$NEW_WS_FILE" 2>/dev/null || echo "0"; } | tr -d '[:space:]')
+    assert_gt "$HAS_COMPLETION" 0 "WM-08b: Has completion conditions section (ADR-029)"
+
     # WM-09: MOC section exists and uses Markdown link format (if links present)
     # CX-01: Context collection ran (verified by MOC section existence — WM-06 above)
     echo "=== CX: Context collection ==="
