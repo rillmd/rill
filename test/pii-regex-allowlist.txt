@@ -24,3 +24,4 @@ test/pii-regex-allowlist.txt	(090-1234-5678|080-9999-8888|90-1234-5678|\+81[- ]9
 test/cli/test-push-rebase.sh	(seed|\$name)@example\.com	test fixture git identities for the two writer clones
 test/cli/test-push-rebase.sh	"d@example\.com"	test fixture git identity for the single-branch clone
 test/cli/test-autosync.sh	(seed|\$name)@example\.com	test fixture git identities for the autosync clones
+test/cli/test-update-reexec.sh	rill-test@example\.com	test fixture git identity

@@ -17,8 +17,8 @@ trap 'rm -rf "$TMP_ROOT"' EXIT
 
 export HOME="$TMP_ROOT/home"
 mkdir -p "$HOME"
-export GIT_AUTHOR_NAME="rill-test" GIT_AUTHOR_EMAIL="rill-test@example.invalid"
-export GIT_COMMITTER_NAME="rill-test" GIT_COMMITTER_EMAIL="rill-test@example.invalid"
+export GIT_AUTHOR_NAME="rill-test" GIT_AUTHOR_EMAIL="rill-test@example.com"
+export GIT_COMMITTER_NAME="rill-test" GIT_COMMITTER_EMAIL="rill-test@example.com"
 unset RILL_UPDATE_REEXEC
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
