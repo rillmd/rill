@@ -140,9 +140,13 @@ Be strict: only flag actual contact phone numbers."
   # `rill autosync`), so the panel binding is dropped: the check's own
   # session must not be recorded as the panel's in the session ledger. Its
   # hooks skip autosync, which would wait on the lock held by this commit.
+  # The check is a throwaway classifier that runs on every commit, so it
+  # must not leave a session transcript behind (claude: --no-session-
+  # persistence, codex: --ephemeral); a saved transcript would keep the
+  # candidate lines it was asked about, in plain text, outside the vault.
   if command -v claude &>/dev/null; then
     LLM_RESULT=$(env -u RILL_TAB -u RILL_WORKSPACE -u RILL_ORIGIN -u RILL_CLAUDE_VERSION \
-      RILL_AUTOSYNC=0 claude -p --model haiku "$PII_PROMPT" 2>/dev/null || echo "ERROR")
+      RILL_AUTOSYNC=0 claude -p --model haiku --no-session-persistence "$PII_PROMPT" 2>/dev/null || echo "ERROR")
 
     if echo "$LLM_RESULT" | grep -q "^FOUND"; then
       echo "⚠️  Phone number detected (LLM verified):"
@@ -152,7 +156,7 @@ Be strict: only flag actual contact phone numbers."
     # NONE or ERROR → no block
   elif command -v codex &>/dev/null; then
     CODEX_LAST_MSG=$(mktemp)
-    if codex exec --skip-git-repo-check --sandbox read-only --color never \
+    if codex exec --skip-git-repo-check --sandbox read-only --color never --ephemeral \
         --output-last-message "$CODEX_LAST_MSG" \
         "$PII_PROMPT" </dev/null >/dev/null 2>&1; then
       LLM_RESULT=$(cat "$CODEX_LAST_MSG" 2>/dev/null || true)
