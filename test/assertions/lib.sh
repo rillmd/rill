@@ -213,12 +213,14 @@ isolate_test_vault() {
 # there would steer the skill under test and make results depend on whose
 # machine ran them. `claudeMdExcludes` in the vault's settings.local.json
 # (never managed by `rill update`) drops them; the vault's own
-# CLAUDE.md and rules still load. Paths come from $HOME at runtime.
+# CLAUDE.md and rules still load. The user config directory is resolved at
+# runtime the way Claude Code does: $CLAUDE_CONFIG_DIR, else $HOME/.claude.
 exclude_user_claude_md() {
   local vault_dir="$1"
   local settings="$vault_dir/.claude/settings.local.json"
+  local config_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
   local excludes
-  excludes="$(jq -n --arg h "$HOME" '[$h + "/.claude/CLAUDE.md", $h + "/.claude/rules/**"]')" || {
+  excludes="$(jq -n --arg d "${config_dir%/}" '[$d + "/CLAUDE.md", $d + "/rules/**"]')" || {
     echo "  WARNING: exclude_user_claude_md: jq is required" >&2
     return 1
   }
@@ -234,7 +236,10 @@ exclude_user_claude_md() {
       return 1
     }
   else
-    jq -n --argjson ex "$excludes" '{claudeMdExcludes: $ex}' > "$settings"
+    jq -n --argjson ex "$excludes" '{claudeMdExcludes: $ex}' > "$settings" || {
+      echo "  WARNING: exclude_user_claude_md: could not write $settings" >&2
+      return 1
+    }
   fi
 }
 
