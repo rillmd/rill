@@ -3151,11 +3151,12 @@ Reply ONLY with:
         # the same output contract (plain text reply starting with FOUND or
         # NONE).
         # The check's own session is not a GUI panel's, and its hooks skip
-        # autosync (same as bin/hooks/pre-commit-pii-check.sh).
+        # autosync, and it leaves no session transcript behind (same as
+        # bin/hooks/pre-commit-pii-check.sh).
         if command -v claude &>/dev/null; then
             local llm_result
             llm_result=$(env -u RILL_TAB -u RILL_WORKSPACE -u RILL_ORIGIN -u RILL_CLAUDE_VERSION \
-                RILL_AUTOSYNC=0 claude -p --model haiku "$pii_prompt" 2>/dev/null || echo "ERROR")
+                RILL_AUTOSYNC=0 claude -p --model haiku --no-session-persistence "$pii_prompt" 2>/dev/null || echo "ERROR")
 
             if echo "$llm_result" | grep -q "^FOUND"; then
                 echo "⚠️  Phone number patterns found (LLM verified):"
@@ -3167,7 +3168,7 @@ Reply ONLY with:
         elif command -v codex &>/dev/null; then
             local llm_result codex_last_msg
             codex_last_msg="$(mktemp)"
-            if codex exec --skip-git-repo-check --sandbox read-only --color never \
+            if codex exec --skip-git-repo-check --sandbox read-only --color never --ephemeral \
                 --output-last-message "$codex_last_msg" \
                 "$pii_prompt" </dev/null >/dev/null 2>&1; then
                 llm_result="$(cat "$codex_last_msg" 2>/dev/null)"

@@ -186,6 +186,7 @@ cat > "$FAKEBIN/claude" <<EOF
   printf 'RILL_ORIGIN=%s\n' "\${RILL_ORIGIN-unset}"
   printf 'RILL_CLAUDE_VERSION=%s\n' "\${RILL_CLAUDE_VERSION-unset}"
   printf 'RILL_AUTOSYNC=%s\n' "\${RILL_AUTOSYNC-unset}"
+  printf "ARGS=%s\n" "\$*"
 } > "$WORK/claude-env.txt"
 echo NONE
 EOF
@@ -208,6 +209,7 @@ assert_file_contains "$WORK/claude-env.txt" "RILL_WORKSPACE=unset" "hook: RILL_W
 assert_file_contains "$WORK/claude-env.txt" "RILL_ORIGIN=unset" "hook: RILL_ORIGIN is not passed to claude"
 assert_file_contains "$WORK/claude-env.txt" "RILL_CLAUDE_VERSION=unset" "hook: RILL_CLAUDE_VERSION is not passed to claude"
 assert_file_contains "$WORK/claude-env.txt" "RILL_AUTOSYNC=0" "hook: claude runs with autosync off"
+assert_file_contains "$WORK/claude-env.txt" "ARGS=.*no-session-persistence" "hook: claude does not save a session transcript"
 
 rm -f "$WORK/claude-env.txt"
 rc=0
@@ -217,6 +219,7 @@ assert_file_contains "$WORK/claude-env.txt" "RILL_TAB=unset" "crypt doctor: RILL
 assert_file_contains "$WORK/claude-env.txt" "RILL_WORKSPACE=unset" "crypt doctor: RILL_WORKSPACE is not passed to claude"
 assert_file_contains "$WORK/claude-env.txt" "RILL_ORIGIN=unset" "crypt doctor: RILL_ORIGIN is not passed to claude"
 assert_file_contains "$WORK/claude-env.txt" "RILL_AUTOSYNC=0" "crypt doctor: claude runs with autosync off"
+assert_file_contains "$WORK/claude-env.txt" "ARGS=.*no-session-persistence" "crypt doctor: claude does not save a session transcript"
 reset_tree
 
 echo ""
