@@ -49,14 +49,17 @@ p = sys.argv[1]
 s = open(p).read()
 anchor = '        # Rebuild managed-files.txt from source (picks up new files).\n'
 assert s.count(anchor) == 1, "anchor not found in cmd_update"
-s = s.replace(anchor, '        echo "REEXEC-MARKER vault=$vname"\n' + anchor)
+s = s.replace(anchor, '        echo "REEXEC-MARKER vault=$vname pwd=$PWD"\n' + anchor)
 open(p, "w").write(s)
 PY
 git -C "$UPSTREAM" commit -q -am "add marker step"
 
 echo "=== first update after an upstream change runs the new code ==="
 out="$TMP_ROOT/out1.txt"
-"$SOURCE/bin/rill" update --vault vault-a >"$out" 2>&1 || { cat "$out"; fail "rill update exited non-zero"; }
+# Run from inside a vault: the re-exec'd process must keep the caller's
+# working directory (exec does not change it), so cwd-based vault lookup
+# behaves the same in both runs.
+(cd "$VAULT_A" && "$SOURCE/bin/rill" update --vault vault-a) >"$out" 2>&1 || { cat "$out"; fail "rill update exited non-zero"; }
 
 [ "$(git -C "$SOURCE" rev-parse HEAD)" = "$(git -C "$UPSTREAM" rev-parse HEAD)" ] \
   || fail "source was not pulled"
@@ -69,6 +72,11 @@ pass "new reprojection step ran in the same invocation, once"
 grep -q 'REEXEC-MARKER vault=vault-a' "$out" || fail "marker not for vault-a"
 grep -q 'vault=vault-b' "$out" && fail "--vault was lost on re-exec (vault-b processed)"
 pass "--vault argument preserved across the re-exec"
+
+vault_a_real="$(cd "$VAULT_A" && pwd -P)"
+grep -Eq "REEXEC-MARKER vault=vault-a pwd=($VAULT_A|$vault_a_real)\$" "$out" \
+  || { cat "$out"; fail "re-exec'd run did not keep the caller's working directory"; }
+pass "caller's working directory kept across the re-exec"
 
 n="$(grep -c 're-running update with the new code' "$out" || true)"
 [ "$n" = "1" ] || fail "expected one re-exec notice, got $n"
