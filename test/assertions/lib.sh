@@ -203,7 +203,39 @@ isolate_test_vault() {
   fi
   export PATH="$vault_dir/bin:$PATH"
   export RILL_HOME="$vault_dir"
+  exclude_user_claude_md "$vault_dir" || return 1
   echo "  vault isolated: PATH=$vault_dir/bin:..., RILL_HOME=$vault_dir"
+}
+
+# Keep the developer's own instructions out of `claude -p` runs in a test
+# vault. Claude Code loads the user-level ~/.claude/CLAUDE.md (and its
+# @-imports) and ~/.claude/rules/ in every directory, so a personal rule set
+# there would steer the skill under test and make results depend on whose
+# machine ran them. `claudeMdExcludes` in the vault's settings.local.json
+# (never managed by `rill update`) drops them; the vault's own
+# CLAUDE.md and rules still load. Paths come from $HOME at runtime.
+exclude_user_claude_md() {
+  local vault_dir="$1"
+  local settings="$vault_dir/.claude/settings.local.json"
+  local excludes
+  excludes="$(jq -n --arg h "$HOME" '[$h + "/.claude/CLAUDE.md", $h + "/.claude/rules/**"]')" || {
+    echo "  WARNING: exclude_user_claude_md: jq is required" >&2
+    return 1
+  }
+  mkdir -p "$vault_dir/.claude"
+  if [[ -s "$settings" ]]; then
+    local tmp
+    tmp="$(mktemp)"
+    jq --argjson ex "$excludes" \
+      '.claudeMdExcludes = (((.claudeMdExcludes // []) + $ex) | unique)' \
+      "$settings" > "$tmp" && mv "$tmp" "$settings" || {
+      rm -f "$tmp"
+      echo "  WARNING: exclude_user_claude_md: could not update $settings" >&2
+      return 1
+    }
+  else
+    jq -n --argjson ex "$excludes" '{claudeMdExcludes: $ex}' > "$settings"
+  fi
 }
 
 # Call AFTER `claude -p`, with the real repo dir (resolved at script top) and
