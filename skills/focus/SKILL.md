@@ -115,7 +115,7 @@ tags: [related-tags]
 (Theme overview. Why think about this, context)
 
 ## Completion Conditions
-Kind: {Research | Decision | Build} ({default time box})
+Kind: {Research | Decision | Build | Ongoing} ({default time box, or "no end; home: projects/{slug} or pages/{id}" for Ongoing})
 - [ ] Condition 1 (from step 1, checkable)
 - [ ] Condition 2
 
