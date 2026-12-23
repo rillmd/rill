@@ -2571,11 +2571,11 @@ _comments_context() {
     [ -n "$open" ] || return 0
     ids="$(printf '%s\n' "$open" | sed -nE 's/^\[(inbox\/journal\/[^]]+#[0-9]+)\] on .*/\1/p' || true)"
     fresh="$ids"
-    if [ -s "$told" ]; then
+    if [ -n "$told" ] && [ -s "$told" ]; then
         fresh="$(printf '%s\n' "$ids" | grep -vxF -f "$told" || true)"
     fi
     [ -n "$fresh" ] || return 0
-    printf '%s\n' "$fresh" >> "$told" 2>/dev/null || true
+    if [ -n "$told" ]; then printf '%s\n' "$fresh" >> "$told" 2>/dev/null || true; fi
     # Show the new ones only. Past a few thousand characters, point at the
     # command instead of filling the conversation.
     local text
@@ -2789,7 +2789,7 @@ cmd_session_hook() {
             # session started outside the app is matched by the files it wrote.
             local unit="${RILL_WORKSPACE:-}"
             [ -n "$unit" ] || unit="$(_ckpt_work_unit "$(_ckpt_state_dir "$session_id" || true)/files" || true)"
-            local context; context="$(_comments_context "$unit" "$marker.comments" || true)"
+            local context; context="$(_comments_context "$unit" "${marker:+$marker.comments}" || true)"
             if [ -n "$context" ]; then
                 jq -cn --arg c "$context" '{
                     hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: $c}
@@ -2810,7 +2810,7 @@ cmd_session_hook() {
             # session was told: tell it again.
             [ -n "$marker" ] && rm -f "$marker.comments" 2>/dev/null || true
             if [ -n "$ws" ] && [ -d "$RILL_HOME/$ws" ]; then
-                local said; said="$(_comments_context "$ws" "$marker.comments" || true)"
+                local said; said="$(_comments_context "$ws" "${marker:+$marker.comments}" || true)"
                 jq -cn --arg w "$ws" --arg c "$said" '{
                     hookSpecificOutput: {
                         hookEventName: "SessionStart",

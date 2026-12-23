@@ -106,6 +106,10 @@ CTX="$(hook UserPromptSubmit ccm_b | context)"
 assert_eq "$(has "$CTX" "Whole remark")" yes "a session outside the app is matched by the files it wrote"
 assert_eq "$(hook UserPromptSubmit ccm_c)" "" "a session with no work unit is told nothing"
 
+CWD="$WORK/cwd"; mkdir -p "$CWD"
+(cd "$CWD" && printf '{"prompt":"x"}' | RILL_WORKSPACE=$W "$RILL" session-hook UserPromptSubmit >/dev/null)
+assert_eq "$(ls -A "$CWD")" "" "without a session id nothing is written where the session runs"
+
 # A long comment is cut with a pointer to the command.
 { printf -- '---\nsource-type: reading-comment\nsource: %s/001-plan.md\n---\n\n<!-- comment 1 file -->\n\n' "$W"
   head -c 9000 /dev/zero | tr '\0' 'x'; echo; } > "$RILL_HOME/inbox/journal/2026-01-03-100000.md"
