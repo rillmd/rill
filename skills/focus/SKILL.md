@@ -154,6 +154,7 @@ After session start (or resume), interact with the following flow:
    - Read deliverables within the workspace — `.md` files only; skip derived HTML (regenerable from MD sources) and `_distill.md` (the machine-written distill record; `rill workspace distill show {id}` summarizes it). Read an HTML file only when it is the canonical artifact the resumed work targets, or the user explicitly points at it (`rill-html-output.md` principle 3)
    - Related information from knowledge/notes/ based on tags
    - Recent relevant entries from inbox/journal/
+   - The user's comments on this workspace's files that have not been addressed: `rill comments open workspace/{id}`. They are the user's own words about this work, so take them up before proposing next steps, and record each one you deal with as described in `rill-inbox.md`
    - Related reports from reports/ (newsletters, dailies, etc.) (ADR-061)
 3. Proceed with interactive deep-dive with user
 4. **File-first principle** for deliverables:

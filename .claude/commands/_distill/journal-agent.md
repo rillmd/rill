@@ -13,8 +13,10 @@ Use the language specified by `output_language` (ISO 639-1) for narrative output
 
 ## Task 1: Create Organized Version
 Write the organized version to inbox/journal/_organized/{same filename}.
-- frontmatter: Carry over the original `created`, add `organized: true`
+- frontmatter: Carry over the original `created`, and `source-type`, `title` and `source` when present; add `organized: true`
 - Body: Restructure and organize the content (do not change the original meaning; clarification and supplementation are OK)
+
+  - For `source-type: reading-comment`, keep each quoted passage (`>`) next to the comment on it. The quotes are someone else's text, often an agent's: extract knowledge and tasks from what the user wrote, using the quote only to understand it
 
 ## Task 2: Knowledge Extraction
 Create atomic knowledge files in knowledge/notes/ using `rill mkfile` (never Write — LLMs must never write `created` by hand).
