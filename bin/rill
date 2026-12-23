@@ -2480,6 +2480,121 @@ cmd_checkpoint() {
     return 0
 }
 
+# ── Comments on vault files (rill-dev ADR-090) ───────────────────────
+# The desktop app writes the user's comments on a Markdown file as one file in
+# inbox/journal/ (`source-type: reading-comment`, `source:` = the commented
+# file, one `<!-- comment N -->` marker per comment). Inbox files are never
+# rewritten, so a comment counts as addressed once a Markdown file of the same
+# work unit links to `<comment file>#N`.
+
+_comments_unit() {
+    # workspace/{id}, tasks/{slug} or projects/{slug} from a path inside it.
+    local rel="${1#"$RILL_HOME"/}"
+    rel="${rel#./}"
+    case "$rel" in
+        workspace/?*|tasks/?*|projects/?*) ;;
+        *) return 1 ;;
+    esac
+    local rest="${rel#*/}"
+    local name="${rest%%/*}"
+    case "$name" in ''|.|..) return 1 ;; esac
+    [ -d "$RILL_HOME/${rel%%/*}/$name" ] || return 1
+    printf '%s/%s' "${rel%%/*}" "$name"
+}
+
+_comments_files() {
+    # Comment files on a unit's files, oldest first. The path is compared as a
+    # plain string: a unit's name is not a pattern.
+    local unit="$1" f
+    [ -d "$RILL_HOME/inbox/journal" ] || return 0
+    (cd "$RILL_HOME" && grep -lx "source-type: reading-comment" inbox/journal/*.md 2>/dev/null || true) \
+        | sort | while IFS= read -r f; do
+            if awk -v u="$unit/" '
+                NR > 1 && /^---$/ { exit }
+                /^source: / { s = substr($0, 9); sub(/^"/, "", s); if (index(s, u) == 1) ok = 1; exit }
+                END { exit !ok }
+            ' "$RILL_HOME/$f"; then printf '%s\n' "$f"; fi
+        done
+}
+
+_comments_open() {
+    # Print each comment of the unit nobody has linked to yet:
+    #   [inbox/journal/X.md#1] on workspace/W/001-a.md
+    #   > quoted text
+    #   the comment
+    local unit="$1" files linked f
+    files="$(_comments_files "$unit")"
+    [ -n "$files" ] || return 0
+    linked="$(cd "$RILL_HOME" && find "$unit" -type f -name '*.md' ! -path '*/.*' \
+        -exec grep -hoE 'inbox/journal/[^ /()#]+\.md#[0-9]+' {} + 2>/dev/null | sort -u || true)"
+    while IFS= read -r f; do
+        LINKED="$linked" awk -v file="$f" '
+            BEGIN { n = split(ENVIRON["LINKED"], a, "\n"); for (i = 1; i <= n; i++) done[a[i]] = 1 }
+            !body && /^source: / { src = substr($0, 9); gsub(/^"|"$/, "", src) }
+            NR > 1 && /^---$/ && !body { body = 1; next }
+            body && /^<!-- comment [0-9]+( file)?( match [0-9]+)? -->$/ {
+                id = file "#" $3
+                show = !(id in done)
+                if (show) printf "%s[%s] on %s%s\n", (seen++ ? "\n" : ""), id, src, ($4 == "file" ? " (the whole file)" : "")
+                next
+            }
+            show && NF { print }
+            END { if (seen) print "" }
+        ' "$RILL_HOME/$f"
+    done <<< "$files"
+}
+
+cmd_comments() {
+    local sub="${1:-}"
+    case "$sub" in
+        open)
+            local unit
+            if ! unit="$(_comments_unit "${2:-}")"; then
+                echo "Error: not a work unit: ${2:-(none)}" >&2
+                return 1
+            fi
+            _comments_open "$unit"
+            ;;
+        *)
+            echo "Usage: rill comments open <workspace/ID | tasks/SLUG | projects/SLUG>" >&2
+            return 1
+            ;;
+    esac
+}
+
+_comments_context() {
+    # What a session is told about the comments on its work unit: only those it
+    # has not been told about, remembered in $told. Empty when there are none.
+    local unit="$1" told="$2" open ids fresh
+    [ -n "$unit" ] || return 0
+    open="$(_comments_open "$unit" 2>/dev/null || true)"
+    [ -n "$open" ] || return 0
+    ids="$(printf '%s\n' "$open" | sed -nE 's/^\[(inbox\/journal\/[^]]+#[0-9]+)\] on .*/\1/p' || true)"
+    fresh="$ids"
+    if [ -n "$told" ] && [ -s "$told" ]; then
+        fresh="$(printf '%s\n' "$ids" | grep -vxF -f "$told" || true)"
+    fi
+    [ -n "$fresh" ] || return 0
+    if [ -n "$told" ]; then printf '%s\n' "$fresh" >> "$told" 2>/dev/null || true; fi
+    # Show the new ones only. Past a few thousand characters, point at the
+    # command instead of filling the conversation.
+    local text
+    text="$(FRESH="$fresh" awk '
+        BEGIN { n = split(ENVIRON["FRESH"], a, "\n"); for (i = 1; i <= n; i++) want[a[i]] = 1 }
+        /^\[inbox\/journal\/[^]]+#[0-9]+\] on / { id = substr($0, 2, index($0, "]") - 2); show = (id in want) }
+        show { print }
+    ' <<< "$open")"
+    if [ "${#text}" -gt 6000 ]; then
+        text="${text:0:6000}
+(cut here; run \`rill comments open $unit\` for all of them)"
+    fi
+    printf '%s' "Rill: the user commented on files of $unit. These are the user's own words about that work: take them into account, and do what they ask for. Answer the message you were sent first when it is about something else.
+
+$text
+
+When you have dealt with a comment, add one line under \`## Comments\` in the state file of $unit (_workspace.md, _task.md or _project.md): \`- [comment](../../<the id in brackets above, including #N>) — what you did, with a link to the file that shows it\`. That line is what marks it as addressed; never edit the comment file."
+}
+
 # ── Session ledger (ADR-087) ─────────────────────────────────────────
 # `rill session-hook <Event>` records Claude Code session events under
 # .rill/state/sessions/ so the GUI can bind sessions to work units and show
@@ -2497,9 +2612,10 @@ cmd_checkpoint() {
 # background runs from interactive sessions; nothing depends on it for
 # safety.
 #
-# Contract: fast, exit 0 on every path, print nothing except the
-# SessionStart context payload, ignore unknown fields, write only into a
-# real vault.
+# Contract: fast, exit 0 on every path, print nothing except a context
+# payload (SessionStart: the work unit and its open comments;
+# UserPromptSubmit: comments that arrived since), ignore unknown fields,
+# write only into a real vault.
 
 _SESS_SCAN_DIRS="workspace tasks projects pages reports knowledge inbox"
 
@@ -2669,21 +2785,36 @@ cmd_session_hook() {
             # the marker is reset for the new turn.
             _sess_flush_turn "$name" "$session_id" "$marker"
             [ -n "$marker" ] && date +%s > "$marker" 2>/dev/null || true
+            # Comments sent while the conversation is open reach it here. A
+            # session started outside the app is matched by the files it wrote.
+            local unit="${RILL_WORKSPACE:-}"
+            [ -n "$unit" ] || unit="$(_ckpt_work_unit "$(_ckpt_state_dir "$session_id" || true)/files" || true)"
+            local context; context="$(_comments_context "$unit" "${marker:+$marker.comments}" || true)"
+            if [ -n "$context" ]; then
+                jq -cn --arg c "$context" '{
+                    hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: $c}
+                }' 2>/dev/null || true
+            fi
             ;;
         Stop|StopFailure)
             _sess_flush_turn "$name" "$session_id" "$marker"
             ;;
         SessionEnd)
             _sess_flush_turn "$name" "$session_id" "$marker"
+            [ -n "$marker" ] && rm -f "$marker.comments" 2>/dev/null || true
             ;;
         SessionStart)
             _sess_prune || true
             local ws="${RILL_WORKSPACE:-}"
+            # Also fires after /clear and a compaction, which drop what the
+            # session was told: tell it again.
+            [ -n "$marker" ] && rm -f "$marker.comments" 2>/dev/null || true
             if [ -n "$ws" ] && [ -d "$RILL_HOME/$ws" ]; then
-                jq -cn --arg w "$ws" '{
+                local said; said="$(_comments_context "$ws" "${marker:+$marker.comments}" || true)"
+                jq -cn --arg w "$ws" --arg c "$said" '{
                     hookSpecificOutput: {
                         hookEventName: "SessionStart",
-                        additionalContext: ("Rill: this conversation was opened from the work unit \($w). Before answering the first message, read its state file (\($w)/_workspace.md, or _task.md / _project.md for other unit types) and skim its latest artifacts, then answer in that context.")
+                        additionalContext: ("Rill: this conversation was opened from the work unit \($w). Before answering the first message, read its state file (\($w)/_workspace.md, or _task.md / _project.md for other unit types) and skim its latest artifacts, then answer in that context." + (if $c != "" then "\n\n" + $c else "" end))
                     }
                 }' 2>/dev/null || true
             fi
@@ -6966,6 +7097,7 @@ Agent helpers — invoked by skills inside your vault, not typed manually:
   activity-log          Activity log management (on-write, on-prompt, on-stop, add)
   checkpoint            Session state durability hooks (track, on-stop, on-prompt, on-end)
   session-hook          Session ledger hook for the GUI panel (ADR-087; called by Claude Code hooks)
+  comments open <unit>  The user's comments on a work unit's files not addressed yet
   strip-entity-tags     Move entity IDs from tags to mentions (deterministic)
   pages-pending-update  Match new sources to pages via mentions/tags
   context-map           Emit deterministic shared context (entity maps + Tier dict)
@@ -7167,6 +7299,7 @@ case "${1:-help}" in
     touch) shift; cmd_touch "$@" ;;
     checkpoint) shift; cmd_checkpoint "$@" ;;
     session-hook) shift; cmd_session_hook "$@" ;;
+    comments) shift; cmd_comments "$@" ;;
     mkfile) shift; cmd_mkfile "$@" ;;
     strip-entity-tags) shift; cmd_strip_entity_tags "$@" ;;
     pages-pending-update) shift; cmd_pages_pending_update "$@" ;;
