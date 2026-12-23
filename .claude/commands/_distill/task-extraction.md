@@ -10,6 +10,7 @@ When the parent agent has received an `output_language` argument (see its own La
 
 - Clear committed actions ("investigate X", "follow up with Y", "set up Z")
 - Do not extract proposals, brainstorming items, or discussion points
+- In a `source-type: reading-comment` file whose `source:` is inside `workspace/`, `tasks/` or `projects/`, a request about that work is not a candidate while the unit is open (its state file's `status` is not `completed`, `distill-pending`, `done` or `cancelled`): the sessions working there receive the comment, and a ticket would have the work done twice. A request that reaches beyond that work is still a candidate
 
 ## Output format
 
